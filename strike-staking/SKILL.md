@@ -179,10 +179,10 @@ this order:
    that currently holds the token with that policy and, as asset name, the
    payment key hash of the address that staked. When the `Staker`
    address's history shows no stake, ask the user whether they staked from
-   another address of the same wallet, and search that address's history
-   too. When the history shows positions owned by more than one of the
-   user's keys, list each with its STRIKE and ADA and ask the user which
-   position they mean.
+   another address or account of the same wallet, and search that
+   address's history too. When the history shows positions owned by more
+   than one of the user's keys, list each with its STRIKE and ADA and ask
+   the user which position they mean.
 3. When neither works, ask the user for the position reference, which a
    chain explorer shows as the UTxO holding their owner token.
 4. When the user cannot give it either, say the `stake-position` sentence
@@ -197,10 +197,15 @@ Then settle `owner_pkh` from the owner the position's datum records:
   account. When they confirm, use it as `owner_pkh` and keep `Staker` as
   the address they gave; that account signs for both keys. Another
   account of the same wallet app holds other keys and cannot sign.
-- When they cannot confirm, ask for their address whose payment key hash
-  is that owner. When they give it, use that owner as `owner_pkh` and that
-  address as `Staker`, and tell them to sign with the wallet account that
-  holds it.
+- When they cannot confirm, use as `Staker` an address of theirs whose
+  payment key hash is that owner: the address that found the position in
+  step 2 when it has that key hash, else one they give. Decode its payment
+  part and use it only when it is a key whose hash equals the owner, on
+  the deployment's network; otherwise say so and ask again, since
+  `withdraw_stake` sends the whole position to `Staker`. Then use that
+  owner as `owner_pkh`, and tell the user to sign with the wallet account
+  that holds that address; that account also pays the STRIKE, the fee
+  and the collateral.
 - When they can do neither, stop and say that only the wallet holding the
   position's owner key can top it up or close it.
 
