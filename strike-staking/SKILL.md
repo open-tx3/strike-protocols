@@ -8,7 +8,7 @@ dependencies:
     description: The user's own payment address on the deployment's network, copied from their wallet, whose payment part is a key, not a script. It pays the STRIKE, the ADA and the fee, posts the collateral, and receives the change and, on withdrawal, the position's STRIKE and ADA.
     required_for: [stake, add_stake, withdraw_stake]
   - id: payment-key-hash
-    description: The 28-byte payment key hash of the user's address, in hex, decoded from the address or shown by the wallet. It is the transaction's required signer and the owner recorded in the position.
+    description: A 28-byte payment key hash, in hex, of a key the user's wallet holds. For stake it is the key of the user's address, decoded from the address or shown by the wallet; for add_stake and withdraw_stake it is the owner the position records, which the user confirms their wallet holds. It is the transaction's required signer and the position's owner.
     required_for: [stake, add_stake, withdraw_stake]
   - id: stake-position
     description: The user's current staking position, read from a chain indexer or explorer right before preparing — the UTxO that holds the owner token whose asset name is the user's payment key hash, under the policy of the credential tokens their stake minted, and whose datum names that key hash as owner. The user may give its reference instead.
@@ -51,7 +51,8 @@ You prepare an unsigned transaction. Nothing is signed or submitted.
      collect their rewards: `withdraw_stake`. It closes the whole position;
      say so before preparing it.
 
-   Stop and say this protocol cannot do it when the user wants to:
+   Stop and say the transactions this skill prepares cannot do it when the
+   user wants to:
    - withdraw only part of their STRIKE, or collect rewards while keeping
      the position open;
    - stake any token other than STRIKE, or move STRIKE between positions;
@@ -112,9 +113,9 @@ address) and the environment values `staking_policy_id`,
   `payment-key-hash`), 28 bytes as 56 hex digits. It becomes the required
   signer, the owner token's asset name and the owner recorded in the
   position. Take it from the same address the user gave; when you cannot
-  decode it reliably, ask the user to read it from their wallet. A
-  position whose owner is another key can only be topped up or closed by
-  that key.
+  decode it reliably, ask the user to read it from their wallet. Later
+  top-ups and the closing need this key's signature, whichever address of
+  the same wallet pays for them.
 
 #### Amount
 
@@ -137,10 +138,12 @@ the chain tip's time at preparation.
 
 #### Signer
 
-- `owner_pkh`: the payment key hash of the `Staker` address (dependency
-  `payment-key-hash`). It must equal the owner recorded in the position's
-  datum; when it differs, stop and say that only the position's owner can
-  top it up.
+- `owner_pkh`: the owner recorded in the position's datum, a key the
+  user's wallet holds (dependency `payment-key-hash`). It is usually the
+  payment key hash of the `Staker` address; settle it as Finding the
+  position describes. When the user cannot confirm that their wallet
+  holds that key, stop and say that only the position's owner can top it
+  up.
 
 #### Position
 
@@ -161,21 +164,42 @@ and recreate it under a new reference, so a reference read earlier may
 already be spent.
 
 The position is the UTxO that holds one owner token: the token whose asset
-name is `owner_pkh`, under the credential policy. Find it in this order:
+name is the owner's payment key hash, under the credential policy. The
+owner is usually the key of the `Staker` address, but a wallet with several
+addresses may have opened the position from another of them. Find it in
+this order:
 
 1. When the user gives a position reference, use it, and check it as
    described below.
-2. Otherwise, find the credential policy in the user's own transaction
-   history. The transaction that opened their position minted two tokens
-   under one policy, one of them named by their payment key hash, and sent
-   both to the staking script's address; each later top-up sent the same
-   two tokens there again. That policy is the credential policy. Then ask a
-   chain indexer or explorer for the UTxO that currently holds the token
-   with that policy and the asset name `owner_pkh`.
+2. Otherwise, find the credential policy in the transaction history of the
+   user's addresses: the `Staker` address and any other address the user
+   names as theirs. The transaction that opened their position minted two
+   tokens under one policy, one of them named by the payment key hash of
+   the address that staked, and sent both to the staking script's address;
+   each later top-up sent the same two tokens there again. That policy is
+   the credential policy. Then ask a chain indexer or explorer for the UTxO
+   that currently holds the token with that policy and, as asset name, the
+   payment key hash of the address that staked. When the `Staker`
+   address's history shows no stake, ask the user whether they staked from
+   another address of the same wallet, and search that address's history
+   too.
 3. When neither works, ask the user for the position reference, which a
    chain explorer shows as the UTxO holding their owner token.
 4. When the user cannot give it either, say the `stake-position` sentence
    under External dependencies and stop.
+
+Then settle `owner_pkh` from the owner the position's datum records:
+
+- When it equals the payment key hash of the `Staker` address, use it.
+- When it differs, show the user the datum's owner hash and ask them to
+  confirm that their wallet holds that key, for example because they
+  opened the position from another address of the same wallet. When they
+  confirm, use it as `owner_pkh` and keep `Staker` as the address they
+  gave; their wallet signs for both keys.
+- When they cannot confirm, ask for their address whose payment key hash
+  is that owner. When they give it, use that owner as `owner_pkh`.
+- When they can do neither, stop and say that only the wallet holding the
+  position's owner key can top it up or close it.
 
 Before using the position, check that:
 
@@ -201,10 +225,12 @@ and ask the user which position they mean.
 
 #### Signer
 
-- `owner_pkh`: the payment key hash of the `Staker` address (dependency
-  `payment-key-hash`). It must equal the owner recorded in the position's
-  datum and the owner token's asset name; when it differs, stop and say
-  that only the position's owner can close it.
+- `owner_pkh`: the owner recorded in the position's datum and the owner
+  token's asset name, a key the user's wallet holds (dependency
+  `payment-key-hash`). It is usually the payment key hash of the `Staker`
+  address; settle it as `add_stake` › Finding the position describes.
+  When the user cannot confirm that their wallet holds that key, stop and
+  say that only the position's owner can close it.
 
 #### Position
 
@@ -221,9 +247,13 @@ returns to their address, and their wallet pays the fee.
   payment address from the wallet's receive screen. When they cannot give
   it, say: "I can't see your wallet, so I need your payment address on this
   network to prepare the staking transaction. You can copy it from your
-  wallet's receive screen."
+  wallet's receive screen." For `add_stake` and `withdraw_stake`, the
+  address the user staked from is simplest, but any address of the same
+  wallet works once the position's owner is settled.
 - `payment-key-hash`: decoded from the payment part of the user's address,
-  or shown by a wallet that displays key hashes. When it cannot be obtained,
+  or shown by a wallet that displays key hashes; for `add_stake` and
+  `withdraw_stake`, the owner the position's datum records, once the user
+  confirms their wallet holds it. When it cannot be obtained,
   say: "I need the payment key hash of your address, the key that signs this
   transaction and owns the position, and I can't derive it reliably from
   the address. Your wallet or an address inspector can show it."
