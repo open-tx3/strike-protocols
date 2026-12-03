@@ -8,7 +8,7 @@ dependencies:
     description: The user's own payment address on the deployment's network, copied from their wallet, whose payment part is a key, not a script. It pays the STRIKE, the ADA and the fee, posts the collateral, and receives the change and, on withdrawal, the position's STRIKE and ADA.
     required_for: [stake, add_stake, withdraw_stake]
   - id: payment-key-hash
-    description: A 28-byte payment key hash, in hex, of a key the user's wallet holds. For stake it is the key of the user's address, decoded from the address or shown by the wallet; for add_stake and withdraw_stake it is the owner the position records, which the user confirms the wallet account they sign with holds, or whose address they give. It is the transaction's required signer and the position's owner.
+    description: A 28-byte payment key hash, in hex, of a key the user's wallet holds. For stake it is the key of the user's address, decoded from the address or shown by the wallet; for add_stake and withdraw_stake it is the owner the position records, which the user confirms the wallet account they sign with holds, or whose address is theirs and checked to carry it. It is the transaction's required signer and the position's owner.
     required_for: [stake, add_stake, withdraw_stake]
   - id: stake-position
     description: The user's current staking position, read from a chain indexer or explorer right before preparing — the UTxO that holds the owner token whose asset name is the user's payment key hash, under the policy of the credential tokens their stake minted, and whose datum names that key hash as owner. The user may give its reference instead.
@@ -204,8 +204,10 @@ Then settle `owner_pkh` from the owner the position's datum records:
   the deployment's network; otherwise say so and ask again, since
   `withdraw_stake` sends the whole position to `Staker`. Then use that
   owner as `owner_pkh`, and tell the user to sign with the wallet account
-  that holds that address; that account also pays the STRIKE, the fee
-  and the collateral.
+  that holds that address. Tell them too that the transaction spends only
+  from that address, which must itself hold what Parties lists (for
+  `add_stake`, the STRIKE to add), and that `withdraw_stake` returns the
+  position to that address, not to the one they gave.
 - When they can do neither, stop and say that only the wallet holding the
   position's owner key can top it up or close it.
 
