@@ -4,6 +4,8 @@
 
 This tx3 covers the **staking product** specifically: locking STRIKE tokens to begin earning rewards, topping up an existing stake, and withdrawing both principal and accumulated rewards. The derivatives trading surface itself is not in scope.
 
+Assistants preparing these transactions follow the protocol's consumption skill, [`SKILL.md`](./SKILL.md).
+
 ## Overview
 
 When a user first stakes, the protocol mints a credential NFT pair — a *tracker* token (the staking position itself) plus an *owner-identifier* NFT keyed to the staker's payment key hash. Both tokens are locked together in the script UTxO; the owner NFT is **not** returned to the staker's wallet. Ownership is proven on subsequent spends by matching the required transaction signer against the `owner_address_hash` stored in the datum.
@@ -17,6 +19,10 @@ Top-ups (`add_stake`) preserve the credential NFTs in the new script output. Wit
 | `stake` | Lock STRIKE tokens and mint credential NFTs |
 | `add_stake` | Add more STRIKE to an existing stake position |
 | `withdraw_stake` | Reclaim all STRIKE + accumulated ADA rewards, burning credential NFTs |
+
+## Documented operation
+
+`stake` is the protocol's documented operation. [`invoke-args/stake.json`](./invoke-args/stake.json) is the argument shape used on mainnet: a staker's address, its payment key hash as `owner_pkh`, and an `amount` of STRIKE in base units. Bind a wallet that currently holds that STRIKE, a few ADA beyond the 2.5 ADA the position locks, and an ADA-only UTxO of at least 5 ADA for collateral. The opening time comes from the chain tip at resolution.
 
 ## Important considerations
 
